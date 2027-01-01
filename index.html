@@ -64,7 +64,7 @@ dialog h3{margin:18px 0 4px;font-size:18px}dialog p,dialog ul,dialog ol{margin:0
 #pad small{font-size:13px;font-weight:400}
 .row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.row button{padding:0 4px;font-size:15px}
 .two{grid-template-columns:1fr 1fr}
-#erase[aria-pressed=true],#pad [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#erase[aria-pressed=true],#fill[aria-pressed=true],#pad [aria-pressed=true]{background:var(--ink);color:var(--bg)}
 #side{display:grid;gap:10px;align-content:start}
 @media(min-width:760px){main{grid-template-columns:minmax(0,min(620px,calc(100vh - 100px))) minmax(230px,1fr);justify-content:center;column-gap:28px}header{grid-column:1/-1}#side{grid-column:2}#board{grid-column:1;grid-row:2}
 #pad{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}#pad button{min-height:72px;font-size:30px}.row{grid-template-columns:1fr 1fr;gap:8px}#photo canvas{max-height:38vh}}
@@ -126,7 +126,7 @@ dialog h3{margin:18px 0 4px;font-size:18px}dialog p,dialog ul,dialog ol{margin:0
 <h3>Highlighting</h3>
 <p>The chosen digit is highlighted on the board. With Marks on, you see both marks and notes. With Notes on, you see only notes.</p>
 <h3>Notes</h3>
-<p><b>Auto notes</b> fills in every possible digit and replaces your own notes. When you place a digit, it is removed from the notes in its row, column and box.</p>
+<p><b>Auto notes</b> turns notes with every possible digit on and off. Turning it off brings back your own notes. Digits you removed stay removed when you turn it on again. When you place a digit, it is removed from the notes in its row, column and box.</p>
 <h3>Get help with a puzzle</h3>
 <ul>
 <li><b>Hint</b> shows the easiest next step and why it works. Tap <b>Fill it in</b> or <b>Remove</b> to do it.</li>
@@ -561,7 +561,7 @@ const net = (() => {
   return { hidden: NET.hidden, w1: dec(NET.w1), b1: dec(NET.b1), w2: dec(NET.w2), b2: dec(NET.b2) };
 })();
 const zero = () => Array(81).fill(0);
-let S = { given: [...EXAMPLE].map(Number), val: [...EXAMPLE].map(Number), notes: zero(), undo: [], redo: [], sel: 40, pencil: false, digitFirst: false, tool: null, auto: false, setup: null };
+let S = { given: [...EXAMPLE].map(Number), val: [...EXAMPLE].map(Number), notes: zero(), undo: [], redo: [], sel: 40, pencil: false, digitFirst: false, tool: null, auto: false, own: zero(), kept: zero(), setup: null };
 let wrong = new Set(), hint = null, photo = null, picking = false, making = 0, text = 'This is an example. Tap Photo to read in your own sudoku.';
 
 const valid = o => o && [o.given, o.val, o.notes].every(a => Array.isArray(a) && a.length === 81);
@@ -599,13 +599,14 @@ function draw() {
     const [a, b] = $(id).children; a.className = on ? '' : 'on'; b.className = on ? 'on' : '';
     $(id).setAttribute('aria-label', `${(on ? b : a).textContent}. Switch to ${(on ? a : b).textContent}`);
   }
+  $('fill').setAttribute('aria-pressed', S.auto);
   $('undo').disabled = !S.undo.length; $('redo').disabled = !S.redo.length;
   $('place').hidden = !hint; $('place').textContent = el ? 'Remove' : 'Fill it in';
   $('msg').firstChild.textContent = text;
   save();
 }
 const say = t => { text = t; draw(); };
-const keep = () => ({ val: S.val.slice(), notes: S.notes.slice(), auto: S.auto });
+const keep = () => ({ val: S.val.slice(), notes: S.notes.slice(), auto: S.auto, own: S.own, kept: S.kept });
 function edit(fn) { S.undo.push(keep()); S.redo = []; wrong = new Set(); hint = null; text = ''; fn(); finish(); }
 function finish() {
   if (S.val.every(Boolean)) text = conflicts(S.val).size ? 'The grid is full, but some digits clash.' : 'Solved.';
@@ -697,7 +698,7 @@ $('cv').onpointercancel = () => drag = -1;
 $('file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) open(f); };
 $('manual').onclick = () => { photo = null; begin(zero()); };
 $('cancel').onclick = () => { S.setup = null; photo = null; say('Back to your puzzle.'); };
-function play(g, t) { S = { ...S, given: g.slice(), val: g.slice(), notes: zero(), undo: [], redo: [], pencil: false, auto: false, tool: null, sel: 40, setup: null }; photo = null; hint = null; wrong = new Set(); picking = false; say(t); scrollTo(0, 0); }
+function play(g, t) { S = { ...S, given: g.slice(), val: g.slice(), notes: zero(), undo: [], redo: [], pencil: false, auto: false, own: zero(), kept: zero(), tool: null, sel: 40, setup: null }; photo = null; hint = null; wrong = new Set(); picking = false; say(t); scrollTo(0, 0); }
 const level = r => r ? `Level: ${LEVELS[r.level]}.${r.level ? ` Hardest step: ${r.name}.` : ''}` : 'Beyond Expert. The hints cannot explain every step.';
 $('start').onclick = () => { const g = S.setup.grid; play(g, solve(g).length === 1 ? level(rate(g)) : 'Good luck.'); };
 $('new').onclick = () => { if (S.setup) { S.setup = null; photo = null; } hint = null; picking = true; say('Choose a level. The new puzzle replaces the one on the board.'); };
@@ -722,9 +723,17 @@ $('order').onclick = () => { S.digitFirst = !S.digitFirst; hint = null; S.tool =
 $('erase').onclick = $('erase2').onclick = () => press(0);
 $('undo').onclick = () => step('undo', 'redo');
 $('redo').onclick = () => step('redo', 'undo');
-$('fill').onclick = () => edit(() => { S.notes = candMasks(S.val); S.auto = true; });
-$('restart').onclick = () => { edit(() => { S.val = S.given.slice(); S.notes = zero(); S.auto = false; }); say('Cleared. Undo brings your work back.'); };
-$('solve').onclick = () => { const s = solve(S.given, 1)[0]; if (!s) return say('This puzzle has no solution.'); edit(() => { S.val = s; S.notes = zero(); }); say('Filled in. Undo takes you back.'); };
+/* Auto notes on: every possible digit, except those already removed the last time it was on.
+   Off: back to your own notes. */
+$('fill').onclick = () => edit(() => {
+  const all = candMasks(S.val);
+  if (S.auto) { S.kept = S.notes; S.notes = S.own.map((m, i) => m & all[i]); S.auto = false; return; }
+  const sol = solve(S.given);
+  S.own = S.notes; S.auto = true;
+  S.notes = all.map((m, i) => { const k = m & S.kept[i]; return k && (sol.length !== 1 || k >> sol[0][i] & 1) ? k : m; }); // a cell that lost its right digit is filled again
+});
+$('restart').onclick = () => { edit(() => { S.val = S.given.slice(); S.notes = zero(); S.auto = false; S.own = zero(); S.kept = zero(); }); say('Cleared. Undo brings your work back.'); };
+$('solve').onclick = () => { const s = solve(S.given, 1)[0]; if (!s) return say('This puzzle has no solution.'); edit(() => { S.val = s; S.notes = zero(); S.auto = false; S.own = zero(); S.kept = zero(); }); say('Filled in. Undo takes you back.'); };
 function mistakes() { const s = solve(S.given); return s.length === 1 ? S.val.map((v, i) => v && v !== s[0][i] ? i : -1).filter(i => i >= 0) : [...conflicts(S.val)].filter(i => !S.given[i]); }
 $('check').onclick = () => { hint = null; wrong = new Set(mistakes()); const n = wrong.size; say(n ? `${n} ${n > 1 ? 'digits are' : 'digit is'} wrong.` : 'No mistakes so far.'); };
 $('hint').onclick = () => {
@@ -737,7 +746,7 @@ $('hint').onclick = () => {
   if (S.auto) c.forEach((m, i) => { if (m && S.notes[i]) c[i] = m & S.notes[i]; });
   if (sol.length === 1) {
     wrong = new Set(c.map((m, i) => !S.val[i] && !(m >> sol[0][i] & 1) ? i : -1).filter(i => i >= 0));
-    if (wrong.size) return say('The red cells lack the right note. Auto notes fills them in again.');
+    if (wrong.size) return say('The red cells lack the right note. Turn Auto notes off and on to fill them in again.');
   }
   hint = findStep(S.val, c);
   if (!hint) {
@@ -748,7 +757,7 @@ $('hint').onclick = () => {
   if (hint.elim) hint.c = c; else S.sel = hint.i;
   say(hint.why);
 };
-$('place').onclick = () => { const h = hint; edit(() => { if (h.d) return put(h.i, h.d); applyStep(S.val, h.c, h); S.notes = h.c; S.auto = true; }); };
+$('place').onclick = () => { const h = hint; edit(() => { if (h.d) return put(h.i, h.d); applyStep(S.val, h.c, h); if (!S.auto) S.own = S.notes; S.notes = h.c; S.auto = true; }); };
 const guide = $('guide');
 $('help').onclick = () => { guide.showModal(); guide.scrollTop = 0; };
 $('close').onclick = () => guide.close();
