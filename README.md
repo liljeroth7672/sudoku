@@ -68,7 +68,8 @@ python3 -m http.server
 
 | File | Content |
 | --- | --- |
-| `index.html` | The whole app: digit reader, sudoku logic and interface |
+| `index.html` | The app: photo reading, sudoku logic and interface |
+| `digits.js` | The trained network that recognises digits |
 | `sw.js` | Keeps a copy on the device for offline use |
 | `manifest.webmanifest` | App name, colours and icons |
 | `icon-*.png` | App icons |
