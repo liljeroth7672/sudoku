@@ -52,7 +52,15 @@ h1{font-size:28px;line-height:1.05;margin:0 auto 0 0;font-weight:700}
 .sw{display:grid;grid-template-columns:1fr 1fr;padding:3px;gap:3px}.sw span{border-radius:4px;height:36px;display:grid;place-items:center}.sw .on{background:var(--ink);color:var(--btn)}
 #board .out{background:var(--bad);color:var(--board);border-radius:3px;text-decoration:line-through}#board .bad i{color:var(--bad)}
 #levels button{min-height:54px;font-size:17px}
-@media(max-width:380px){h1{font-size:23px}header{gap:6px}}
+@media(max-width:430px){h1{font-size:23px}header{gap:5px}header button,.file{padding:0 9px}}
+@media(max-width:375px){h1{font-size:20px}header button,.file{padding:0 7px;font-size:15px}}
+#help{width:44px;padding:0;font-weight:700;font-size:19px}
+dialog{width:min(620px,calc(100vw - 24px));max-height:min(760px,calc(100% - 32px));padding:0;border:2.5px solid var(--ink);border-radius:8px;background:var(--board);color:var(--ink);overscroll-behavior:contain}
+dialog::backdrop{background:rgb(0 0 0/.55)}
+dialog>div{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;padding:10px 10px 10px 18px;background:var(--board);border-bottom:1.5px solid var(--line)}
+dialog h2{margin:0;font-size:24px;line-height:1.1}dialog section{padding:4px 18px 20px}
+dialog h3{margin:18px 0 4px;font-size:18px}dialog p,dialog ul,dialog ol{margin:0}dialog ul,dialog ol{padding-left:22px}dialog li{margin:4px 0}
+#keys{display:none}@media(hover:hover) and (pointer:fine){#keys{display:block}}
 #pad small{font-size:13px;font-weight:400}
 .row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.row button{padding:0 4px;font-size:15px}
 .two{grid-template-columns:1fr 1fr}
@@ -64,6 +72,7 @@ h1{font-size:28px;line-height:1.05;margin:0 auto 0 0;font-weight:700}
 <main>
 <header>
   <h1>Sudoku</h1>
+  <button id="help" aria-label="Help">?</button>
   <button id="new">New</button>
   <button id="manual">Type in</button>
   <label class="file dark">Photo<input id="file" type="file" accept="image/*" aria-label="Take or choose a photo of a sudoku"></label>
@@ -87,6 +96,60 @@ h1{font-size:28px;line-height:1.05;margin:0 auto 0 0;font-weight:700}
   <div id="photo"><p>If the outline is off, drag its corners to the corners of the grid.</p><canvas id="cv" aria-label="Your photo with the detected grid outlined"></canvas></div>
 </div>
 </main>
+<dialog id="guide" aria-labelledby="gt">
+<div><h2 id="gt">Help</h2><button id="close">Close</button></div>
+<section>
+<p>Fill the grid so that every row, column and 3 × 3 box holds the digits 1 to 9 once each.</p>
+<h3>Start a puzzle</h3>
+<ul>
+<li><b>New</b> makes a puzzle at the level you choose.</li>
+<li><b>Type in</b> lets you enter a puzzle by hand.</li>
+<li><b>Photo</b> reads a printed puzzle from a picture.</li>
+</ul>
+<p>Each of these replaces the puzzle on the board once the new one starts.</p>
+<h3>Use a photo</h3>
+<ol>
+<li>Keep the whole grid in view, flat and in focus.</li>
+<li>Compare the digits with your puzzle. Look closely at the cells with a red frame.</li>
+<li>To correct a cell, tap it and then the right digit.</li>
+<li>If the red outline misses the grid, drag its corners into place.</li>
+<li>Tap <b>Start solving</b>.</li>
+</ol>
+<h3>Fill in digits</h3>
+<ul>
+<li><b>Marks</b> writes real digits. <b>Notes</b> writes small pencil notes.</li>
+<li><b>Cell first:</b> tap a cell, then a digit.</li>
+<li><b>Digit first:</b> tap a digit, then every cell where it goes. Tap a printed digit to pick it up.</li>
+<li>Enter the same digit again to remove it.</li>
+<li>The small number under each digit shows how many are left to place.</li>
+</ul>
+<h3>Highlighting</h3>
+<p>The chosen digit is highlighted on the board. With Marks on, you see both marks and notes. With Notes on, you see only notes.</p>
+<h3>Notes</h3>
+<p><b>Auto notes</b> fills in every possible digit and replaces your own notes. When you place a digit, it is removed from the notes in its row, column and box.</p>
+<h3>Get help with a puzzle</h3>
+<ul>
+<li><b>Hint</b> shows the easiest next step and why it works. Tap <b>Fill it in</b> or <b>Remove</b> to do it.</li>
+<li><b>Check</b> underlines wrong digits.</li>
+<li><b>Solve</b> fills in the whole solution.</li>
+<li><b>Restart</b> clears your marks and notes.</li>
+<li><b>Undo</b> takes back your last step, also after Solve or Restart.</li>
+</ul>
+<h3>Levels</h3>
+<ul>
+<li><b>Easy:</b> there is always a cell with one possible digit, or a digit with one possible place.</li>
+<li><b>Medium:</b> locked digits, pairs, triples and quads.</li>
+<li><b>Hard:</b> X-wing, finned X-wing, swordfish, XY-wing and XYZ-wing.</li>
+<li><b>Expert:</b> finned swordfish, jellyfish and XY-chains.</li>
+</ul>
+<div id="keys">
+<h3>Keyboard</h3>
+<p>Arrow keys move and 1 to 9 enter a digit. Backspace erases. N switches marks and notes. D switches cell and digit first. Ctrl+Z undoes and Ctrl+Shift+Z redoes.</p>
+</div>
+<h3>Saving</h3>
+<p>Your puzzle is saved on this device. Photos never leave it.</p>
+</section>
+</dialog>
 <script src="digits.js"></script>
 <script>
 /* ---------- Sudoku logic ---------- */
@@ -686,8 +749,12 @@ $('hint').onclick = () => {
   say(hint.why);
 };
 $('place').onclick = () => { const h = hint; edit(() => { if (h.d) return put(h.i, h.d); applyStep(S.val, h.c, h); S.notes = h.c; S.auto = true; }); };
+const guide = $('guide');
+$('help').onclick = () => { guide.showModal(); guide.scrollTop = 0; };
+$('close').onclick = () => guide.close();
+guide.onclick = e => { if (e.target === guide) guide.close(); }; // tapped outside the text
 addEventListener('keydown', e => {
-  if (e.altKey) return;
+  if (e.altKey || guide.open) return;
   const k = e.key.toLowerCase();
   if (e.ctrlKey || e.metaKey) { if (k === 'z' && !S.setup) { e.preventDefault(); e.shiftKey ? step('redo', 'undo') : step('undo', 'redo'); } return; }
   const mv = { arrowup: -9, arrowdown: 9, arrowleft: -1, arrowright: 1 }[k];
