@@ -39,7 +39,7 @@ On other devices, open the address in a browser. Most browsers can also install 
 | New | Makes a new puzzle at the level you choose |
 | Marks / Notes | Switches between real digits and pencil notes |
 | Cell first / Digit first | Sets whether you choose the cell or the digit first |
-| Auto notes | Fills in every possible digit as notes, replacing your own notes |
+| Auto notes | Turns notes with every possible digit on and off. Off brings back your own notes |
 | Hint | Shows the easiest next step and explains it: a digit to fill in, or notes to remove |
 | Check | Underlines wrong digits |
 | Solve | Fills in the solution. Undo takes you back |
