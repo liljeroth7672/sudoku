@@ -114,3 +114,7 @@ Some photographed puzzles need techniques beyond these. The app then says "Beyon
 ## Licence
 
 The app is under the MIT licence, see `LICENSE`. The font, Schibsted Grotesk, is under the SIL Open Font License 1.1, see `font-license.txt`.
+
+## Credits
+
+Idea and design decisions: [liljeroth7672](https://github.com/liljeroth7672). Code, digit reader, icon and readme: [Claude](https://claude.com), by Anthropic.
