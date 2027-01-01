@@ -35,6 +35,7 @@ On other devices, open the address in a browser. Most browsers can also install 
 
 | Button | What it does |
 | --- | --- |
+| ? | Opens the instructions |
 | New | Makes a new puzzle at the level you choose |
 | Marks / Notes | Switches between real digits and pencil notes |
 | Cell first / Digit first | Sets whether you choose the cell or the digit first |
