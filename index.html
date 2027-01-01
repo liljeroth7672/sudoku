@@ -51,7 +51,8 @@ h1{font-size:28px;line-height:1.05;margin:0 auto 0 0;font-weight:700}
 #board .hit{background:var(--ink);color:var(--board);border-radius:3px;font-weight:700}#board i span{width:100%;height:100%;display:grid;place-items:center}
 .sw{display:grid;grid-template-columns:1fr 1fr;padding:3px;gap:3px}.sw span{border-radius:4px;height:36px;display:grid;place-items:center}.sw .on{background:var(--ink);color:var(--btn)}
 #board .out{background:var(--bad);color:var(--board);border-radius:3px;text-decoration:line-through}#board .bad i{color:var(--bad)}
-#levels button{min-height:54px;font-size:17px}
+#levels button{min-height:54px;font-size:17px}#levels button:last-child{grid-column:1/-1}
+#board{position:relative}#board svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;stroke:var(--pen);stroke-width:.05;stroke-linecap:round}#board .weak{stroke-dasharray:.01 .1}
 @media(max-width:430px){h1{font-size:23px}header{gap:5px}header button,.file{padding:0 9px}}
 @media(max-width:375px){h1{font-size:20px}header button,.file{padding:0 7px;font-size:15px}}
 #help{width:44px;padding:0;font-weight:700;font-size:19px}
@@ -59,7 +60,7 @@ dialog{width:min(620px,calc(100vw - 24px));max-height:min(760px,calc(100% - 32px
 dialog::backdrop{background:rgb(0 0 0/.55)}
 dialog>div{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;padding:10px 10px 10px 18px;background:var(--board);border-bottom:1.5px solid var(--line)}
 dialog h2{margin:0;font-size:24px;line-height:1.1}dialog section{padding:4px 18px 20px}
-dialog h3{margin:18px 0 4px;font-size:18px}dialog p,dialog ul,dialog ol{margin:0}dialog ul,dialog ol{padding-left:22px}dialog li{margin:4px 0}
+dialog h3{margin:18px 0 4px;font-size:18px}dialog p,dialog ul,dialog ol{margin:0}dialog p+p,dialog ul+p{margin-top:8px}dialog ul,dialog ol{padding-left:22px}dialog li{margin:4px 0}
 #keys{display:none}@media(hover:hover) and (pointer:fine){#keys{display:block}}
 #pad small{font-size:13px;font-weight:400}
 .row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.row button{padding:0 4px;font-size:15px}
@@ -140,8 +141,12 @@ dialog h3{margin:18px 0 4px;font-size:18px}dialog p,dialog ul,dialog ol{margin:0
 <li><b>Easy:</b> there is always a cell with one possible digit, or a digit with one possible place.</li>
 <li><b>Medium:</b> locked digits, pairs, triples and quads.</li>
 <li><b>Hard:</b> X-wing, finned X-wing, swordfish, XY-wing and XYZ-wing.</li>
-<li><b>Expert:</b> finned swordfish, jellyfish and XY-chains.</li>
+<li><b>Expert:</b> finned swordfish, jellyfish, turbot fish and XY-chains.</li>
+<li><b>Extreme:</b> alternating chains.</li>
 </ul>
+<h3>How to read a chain</h3>
+<p>A chain starts with “suppose this note is wrong” and follows what must then be true. If it ends at another note being right, at least one of the two ends is true. A digit that clashes with both ends can be removed.</p>
+<p>On the board, a solid line means “if this one is wrong, the next is right”. A dotted line means “if this one is right, the next is wrong”. In the text, r2c3 means row 2, column 3.</p>
 <div id="keys">
 <h3>Keyboard</h3>
 <p>Arrow keys move and 1 to 9 enter a digit. Backspace erases. N switches marks and notes. D switches cell and digit first. Ctrl+Z undoes and Ctrl+Shift+Z redoes.</p>
@@ -402,7 +407,7 @@ function readGrid(g, w, h, q, net) {
 
 /* ---------- Solving like a person ----------
    Candidates are bit masks: bit d is set when digit d is still possible in the cell. */
-const LEVELS = ['Easy', 'Medium', 'Hard', 'Expert'];
+const LEVELS = ['Easy', 'Medium', 'Hard', 'Expert', 'Extreme'];
 const rowOf = i => Math.floor(i / 9), colOf = i => i % 9, boxOf = i => Math.floor(i / 27) * 3 + Math.floor((i % 9) / 3);
 const SEES = PEERS.map(p => { const s = new Uint8Array(81); p.forEach(j => s[j] = 1); return s; });
 const digitsIn = m => [1, 2, 3, 4, 5, 6, 7, 8, 9].filter(d => m >> d & 1);
@@ -502,7 +507,9 @@ function findStep(g, c) {
         if (path.length === len) {
           if (d !== z) return null;
           const elim = drop([...Array(81).keys()].filter(k => !path.includes(k) && SEES[s][k] && SEES[i][k]), 1 << z);
-          return elim.length ? { name: 'XY-chain', level: 3, cells: path.slice(), mask: 1022, elim, why: `XY-chain: follow the ${len} marked two-digit cells. If one end is not ${z}, the other end must be, so ${z} goes from cells that see both ends.` } : null;
+          if (!elim.length) return null;
+          const links = []; let e = z; for (const k of path) { const o = digitsIn(c[k] & ~(1 << e))[0]; links.push([k, e], [k, o]); e = o; }
+          return { name: 'XY-chain', level: 3, cells: path.slice(), mask: 1022, links, elim, why: `XY-chain: follow the ${len} marked two-digit cells. If one end is not ${z}, the other end must be, so ${z} goes from cells that see both ends.` };
         }
         for (const j of two) if (SEES[i][j] && c[j] >> d & 1 && !path.includes(j)) {
           path.push(j); const r = go(j, digitsIn(c[j] & ~(1 << d))[0]); if (r) return r; path.pop();
@@ -512,13 +519,48 @@ function findStep(g, c) {
       const r = go(s, digitsIn(c[s] & ~(1 << z))[0]); if (r) return r;
     }
   };
-  return fish(2, false, 2) || wing(false) || fish(3, false, 2) || fish(2, true, 2) || wing(true) || fish(3, true, 3) || fish(4, false, 3) || fish(4, true, 3) || chain() || null;
+  /* Alternating chain. Start by assuming that one note is wrong. A strong link (only two places for a digit,
+     or only two digits in a cell) then makes another note right, which makes its neighbours wrong, and so on.
+     So the first and the last note cannot both be wrong, and whatever clashes with both can go. */
+  const alternating = (min, max, level) => {
+    const at = {}, N = [];
+    for (let i = 0; i < 81; i++) for (const d of digitsIn(c[i])) { at[i * 10 + d] = N.length; N.push({ i, d, strong: [], weak: [] }); }
+    const join = (a, b) => { N[a].strong.push(b); N[b].strong.push(a); };
+    for (const i of two) join(...digitsIn(c[i]).map(d => at[i * 10 + d]));
+    for (const u of UNITS) for (let d = 1; d <= 9; d++) { const s = u.filter(i => c[i] >> d & 1); if (s.length === 2) join(...s.map(i => at[i * 10 + d])); }
+    N.forEach((a, x) => N.forEach((b, y) => { if (x !== y && (a.i === b.i || a.d === b.d && SEES[a.i][b.i])) a.weak.push(y); }));
+    let best = null, limit = max;
+    N.forEach((A, a) => {
+      const right = new Map(), wrong = new Map([[a, -1]]); let front = [a];
+      for (let n = 1; n <= limit && front.length; n++) {
+        const now = [];
+        for (const k of front) for (const b of N[k].strong) if (b !== a && !right.has(b)) { right.set(b, k); now.push(b); }
+        if (n >= min) for (const b of now) {
+          const clash = A.weak.filter(x => N[b].weak.includes(x)); if (!clash.length) continue;
+          const path = []; for (let k = b, on = true; k >= 0; on = !on) { path.unshift(k); k = (on ? right : wrong).get(k); }
+          if (new Set(path).size < path.length || best && n === best.n && clash.length <= best.clash.length) continue;
+          best = { n, clash, path }; limit = n;
+        }
+        front = [];
+        for (const b of now) for (const k of N[b].weak) if (!wrong.has(k)) { wrong.set(k, b); front.push(k); }
+      }
+    });
+    if (!best) return null;
+    const links = best.path.map(k => [N[k].i, N[k].d]), marks = {}, out = {}, rc = i => `r${rowOf(i) + 1}c${colOf(i) + 1}`;
+    links.forEach(([i, d]) => marks[i] = marks[i] | 1 << d);
+    best.clash.forEach(k => out[N[k].i] = out[N[k].i] | 1 << N[k].d);
+    const elim = Object.entries(out).map(([i, m]) => [+i, m]), ons = links.filter((_, k) => k % 2);
+    const gone = list(elim.map(([i, m]) => `${list(digitsIn(m))} from ${rc(i)}`));
+    return { name: best.n === 2 ? 'turbot fish' : 'alternating chain', level, cells: [...new Set(links.map(l => l[0]))], marks, links, elim,
+      why: `If ${rc(links[0][0])} is not ${links[0][1]}, then ${ons.map(([i, d]) => `${rc(i)} is ${d}`).join(', so ')}. At least one end is true, so remove ${gone}. (r = row, c = column)` };
+  };
+  return fish(2, false, 2) || wing(false) || fish(3, false, 2) || fish(2, true, 2) || wing(true) || fish(3, true, 3) || fish(4, false, 3) || fish(4, true, 3) || alternating(2, 2, 3) || chain() || alternating(3, 7, 4) || null;
 }
 function applyStep(g, c, s) {
   if (s.d) { g[s.i] = s.d; c[s.i] = 0; PEERS[s.i].forEach(p => c[p] &= ~(1 << s.d)); } else s.elim.forEach(([i, m]) => c[i] &= ~m);
 }
 /* Level = the hardest technique needed. Stops early once a puzzle is above `max`. Null if these techniques are not enough. */
-function rate(grid, max = 3) {
+function rate(grid, max = 4) {
   const g = grid.slice(), c = candMasks(g); let top = { level: 0, name: 'single' };
   while (g.some(d => !d)) {
     const s = findStep(g, c); if (!s) return null;
@@ -535,7 +577,7 @@ function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.fl
 function dig(level) {
   const g = Array(81).fill(0);
   for (const b of [2, 14, 26]) shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9]).forEach((d, k) => g[UNITS[b][k]] = d);
-  const p = solve(g, 1)[0]; let left = 81; const stop = [36, 28, 0, 0][level];
+  const p = solve(g, 1)[0]; let left = 81; const stop = [36, 28, 0, 0, 0][level];
   for (const i of shuffle([...Array(81).keys()])) {
     if (left <= stop) break;
     const v = p[i]; p[i] = 0;
@@ -571,7 +613,9 @@ function save() { try { localStorage.setItem(KEY, JSON.stringify({ ...S, undo: S
 $('board').innerHTML = zero().map((_, i) => `<button data-i="${i}" tabindex="-1"></button>`).join('');
 $('levels').innerHTML = LEVELS.map((n, l) => `<button data-l="${l}">${n}</button>`).join('');
 $('pad').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(d => `<button data-d="${d}">${d}<small></small></button>`).join('');
-const cells = [...$('board').children], keys = [...$('pad').children];
+const cells = [...$('board').children];
+$('board').insertAdjacentHTML('beforeend', '<svg viewBox="0 0 9 9" aria-hidden="true"></svg>');
+const lines = $('board').lastChild, keys = [...$('pad').children];
 
 function draw() {
   const setup = !!S.setup, g = setup ? S.setup.grid : S.val, bad = conflicts(g), byDigit = S.digitFirst && !setup;
@@ -585,10 +629,16 @@ function draw() {
       setup && S.setup.unsure.includes(i) && 'unsure', (bad.has(i) || wrong.has(i)) && 'bad', showSel && i === S.sel && 'sel'].filter(Boolean).join(' ');
     c.tabIndex = i === S.sel ? 0 : -1;
     const part = el && (gone(i) || hint.cells.includes(i)), n = setup || g[i] ? [] : digitsIn(part ? hint.c[i] : S.notes[i]);
-    const mark = d => !n.includes(d) ? '' : gone(i) >> d & 1 ? 'out' : (part ? hint.cells.includes(i) && hint.mask >> d & 1 : d === cur) ? 'hit' : '';
+    const mark = d => !n.includes(d) ? '' : gone(i) >> d & 1 ? 'out' : (part ? hint.cells.includes(i) && (hint.marks?.[i] ?? hint.mask) >> d & 1 : d === cur) ? 'hit' : '';
     c.innerHTML = g[i] ? g[i] : n.length ? '<i>' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map(d => `<span class="${mark(d)}">${n.includes(d) ? d : ''}</span>`).join('') + '</i>' : '';
     c.setAttribute('aria-label', `Row ${r + 1}, column ${k + 1}, ${g[i] || (n.length ? 'notes ' + n.join(' ') : 'empty')}`);
   });
+  // A chain hint: solid lines are strong links, dotted lines are weak ones
+  const spot = ([i, d]) => [colOf(i) + .04 + .92 * ((d - 1) % 3 + .5) / 3, rowOf(i) + .04 + .92 * (Math.floor((d - 1) / 3) + .5) / 3];
+  lines.innerHTML = (hint?.links || []).slice(1).map((l, k) => {
+    const [x, y] = spot(hint.links[k]), [X, Y] = spot(l), len = Math.hypot(X - x, Y - y), t = Math.min(.16 / len, .4), dx = (X - x) * t, dy = (Y - y) * t;
+    return `<line x1="${x + dx}" y1="${y + dy}" x2="${X - dx}" y2="${Y - dy}"${k % 2 ? ' class="weak"' : ''}/>`;
+  }).join('');
   keys.forEach((b, j) => { const left = 9 - g.filter(x => x === j + 1).length; b.lastChild.textContent = Math.max(0, left); b.setAttribute('aria-label', `${j + 1}, ${left} left`); b.setAttribute('aria-pressed', byDigit && S.tool === j + 1); });
   document.querySelectorAll('[data-play]').forEach(e => e.hidden = setup || picking);
   $('pad').hidden = picking; $('levels').hidden = $('back').hidden = !picking;
@@ -699,7 +749,7 @@ $('file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if
 $('manual').onclick = () => { photo = null; begin(zero()); };
 $('cancel').onclick = () => { S.setup = null; photo = null; say('Back to your puzzle.'); };
 function play(g, t) { S = { ...S, given: g.slice(), val: g.slice(), notes: zero(), undo: [], redo: [], pencil: false, auto: false, own: zero(), kept: zero(), tool: null, sel: 40, setup: null }; photo = null; hint = null; wrong = new Set(); picking = false; say(t); scrollTo(0, 0); }
-const level = r => r ? `Level: ${LEVELS[r.level]}.${r.level ? ` Hardest step: ${r.name}.` : ''}` : 'Beyond Expert. The hints cannot explain every step.';
+const level = r => r ? `Level: ${LEVELS[r.level]}.${r.level ? ` Hardest step: ${r.name}.` : ''}` : 'Beyond Extreme. The hints cannot explain every step.';
 $('start').onclick = () => { const g = S.setup.grid; play(g, solve(g).length === 1 ? level(rate(g)) : 'Good luck.'); };
 $('new').onclick = () => { if (S.setup) { S.setup = null; photo = null; } hint = null; picking = true; say('Choose a level. The new puzzle replaces the one on the board.'); };
 $('back').onclick = () => { picking = false; making++; say(''); };
@@ -711,7 +761,7 @@ $('levels').onclick = async e => {
     await new Promise(r => setTimeout(r)); if (id !== making) return;
     for (const t = Date.now(); Date.now() - t < 60;) {
       const p = dig(want), r = rate(p, want);
-      if (r?.level === want && (!fish || /fish/.test(r.name) || Date.now() - t0 > 4000)) return play(p, level(r));
+      if (r?.level === want && (!fish || /swordfish|jellyfish/.test(r.name) || Date.now() - t0 > 4000)) return play(p, level(r));
     }
   }
   say('No luck this time. Try again.');
