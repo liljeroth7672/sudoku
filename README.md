@@ -1,6 +1,6 @@
 # Sudoku
 
-A web app for solving printed sudokus on a phone, tablet or computer. Take a photo of the puzzle, check that the digits were read correctly, and solve it on screen.
+A web app for solving printed sudokus on a phone, tablet or computer. Take a photo of a puzzle, or let the app make one, and solve it on screen.
 
 Everything runs on the device. There is no server, no account and no tracking.
 
@@ -9,7 +9,8 @@ Everything runs on the device. There is no server, no account and no tracking.
 ## Features
 
 - Reads a printed sudoku from a photo, or lets you type one in
-- Checks that the puzzle has exactly one solution before you start
+- Makes new puzzles at four levels: Easy, Medium, Hard and Expert
+- Checks that a photographed or typed puzzle has exactly one solution, and tells you its level
 - Marks and pencil notes, with automatic notes
 - Cell first or digit first entry
 - Highlights every mark and note of the chosen digit
@@ -34,10 +35,11 @@ On other devices, open the address in a browser. Most browsers can also install 
 
 | Button | What it does |
 | --- | --- |
+| New | Makes a new puzzle at the level you choose |
 | Marks / Notes | Switches between real digits and pencil notes |
 | Cell first / Digit first | Sets whether you choose the cell or the digit first |
 | Auto notes | Fills in every possible digit as notes, replacing your own notes |
-| Hint | Shows the next step and the reason for it |
+| Hint | Shows the easiest next step and explains it: a digit to fill in, or notes to remove |
 | Check | Underlines wrong digits |
 | Solve | Fills in the solution. Undo takes you back |
 | Restart | Clears your marks and notes. Undo brings them back |
@@ -86,7 +88,20 @@ After an update, the new version shows the second time the app is opened.
 
 The network was trained on 70,000 generated images of printed digits. On fonts it had not seen, it read about 99% of the digits correctly.
 
-The solver uses backtracking and always continues from the cell with the fewest options.
+## Levels
+
+A puzzle's level is the hardest technique needed when you always take the easiest step available.
+
+| Level | Techniques |
+| --- | --- |
+| Easy | Singles, with 36 or more digits given |
+| Medium | Locked digits, pairs, triples and quads |
+| Hard | X-wing, finned X-wing, swordfish, XY-wing, XYZ-wing |
+| Expert | Finned swordfish, jellyfish, finned jellyfish, XY-chain |
+
+The generator fills a grid at random, then removes digits as long as the solution stays unique. It keeps the puzzle only if the level is right. Uniqueness is checked by backtracking, always continuing from the cell with the fewest options.
+
+Some photographed puzzles need techniques beyond these. The app then says "Beyond Expert", and a hint may give the answer without a reason.
 
 ## Limits
 
