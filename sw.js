@@ -1,7 +1,7 @@
 /* Opens the app from the copy on the device, and fetches a newer copy in the background.
    A new version therefore shows the second time the app is opened. */
 const NAME = 'sudoku-app';
-const FILES = ['./', 'manifest.webmanifest', 'font.woff2', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
+const FILES = ['./', 'digits.js', 'manifest.webmanifest', 'font.woff2', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => e.waitUntil(
   caches.open(NAME).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
