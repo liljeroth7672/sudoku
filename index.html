@@ -59,9 +59,10 @@ h1{font-size:28px;line-height:1.05;margin:0 auto 0 0;font-weight:700}
 #help{width:44px;padding:0;font-weight:700;font-size:19px}
 dialog{width:min(620px,calc(100vw - 24px));max-height:min(760px,calc(100% - 32px));padding:0;border:2.5px solid var(--ink);border-radius:8px;background:var(--board);color:var(--ink);overscroll-behavior:contain}
 dialog::backdrop{background:rgb(0 0 0/.55)}
+#warn{width:min(440px,calc(100vw - 32px))}#warn .row{margin-top:18px}
 dialog>div{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;padding:10px 10px 10px 18px;background:var(--board);border-bottom:1.5px solid var(--line)}
 dialog h2{margin:0;font-size:24px;line-height:1.1}dialog section{padding:4px 18px 20px}
-dialog h3{margin:18px 0 4px;font-size:18px}dialog p,dialog ul,dialog ol{margin:0}dialog p+p,dialog ul+p{margin-top:8px}dialog ul,dialog ol{padding-left:22px}dialog li{margin:4px 0}
+dialog h3{margin:18px 0 4px;font-size:18px}dialog p,dialog ul,dialog ol{margin:0}dialog p+p,dialog ul+p,dialog ol+p{margin-top:8px}dialog ul,dialog ol{padding-left:22px}dialog li{margin:4px 0}
 #keys{display:none}@media(hover:hover) and (pointer:fine){#keys{display:block}}
 #pad small{font-size:13px;font-weight:400}
 .row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.row button{padding:0 4px;font-size:15px}
@@ -91,6 +92,7 @@ dialog h3{margin:18px 0 4px;font-size:18px}dialog p,dialog ul,dialog ol{margin:0
     <button id="erase">Erase</button><button id="undo">Undo</button><button id="redo">Redo</button><button id="hint">Hint</button>
     <button id="check">Check</button><button id="fill">Auto notes</button><button id="solve">Solve</button><button id="restart">Restart</button>
   </div>
+  <button id="edit" data-play>Edit printed digits</button>
   <div class="row two" id="levels" hidden></div>
   <button id="back" hidden>Cancel</button>
   <div class="row two" data-setup><button id="cancel">Cancel</button><button id="erase2">Erase</button></div>
@@ -98,6 +100,14 @@ dialog h3{margin:18px 0 4px;font-size:18px}dialog p,dialog ul,dialog ol{margin:0
   <div id="photo"><p>If the outline is off, drag its corners to the corners of the grid.</p><canvas id="cv" aria-label="Your photo with the detected grid outlined"></canvas></div>
 </div>
 </main>
+<dialog id="warn" aria-labelledby="wt">
+<section>
+<h3 id="wt">More than one solution</h3>
+<p>A proper sudoku has exactly one solution, so a digit is probably missing or wrong. Compare the grid with the original.</p>
+<p>If you start anyway, you will have to guess at some point, and hints may not explain every step.</p>
+<div class="row two"><button id="anyway">Start anyway</button><button id="recheck" class="dark" autofocus>Check the digits</button></div>
+</section>
+</dialog>
 <dialog id="guide" aria-labelledby="gt">
 <div><h2 id="gt">Help</h2><button id="close">Close</button></div>
 <section>
@@ -109,6 +119,7 @@ dialog h3{margin:18px 0 4px;font-size:18px}dialog p,dialog ul,dialog ol{margin:0
 <li><b>Photo</b> reads a printed puzzle from a picture.</li>
 </ul>
 <p>Each of these replaces the puzzle on the board once the new one starts.</p>
+<p><b>Edit printed digits</b> corrects a misread or mistyped digit later. Your own digits and notes are kept.</p>
 <h3>Use a photo</h3>
 <ol>
 <li>Keep the whole grid in view, flat and in focus.</li>
@@ -644,6 +655,7 @@ function draw() {
   document.querySelectorAll('[data-play]').forEach(e => e.hidden = setup || picking);
   $('pad').hidden = picking; $('levels').hidden = $('back').hidden = !picking;
   document.querySelectorAll('[data-setup]').forEach(e => e.hidden = !setup);
+  $('start').textContent = S.setup?.edit ? 'Save changes' : 'Start solving';
   $('photo').hidden = !(setup && photo);
   $('erase').setAttribute('aria-pressed', byDigit && S.tool === 0);
   for (const [id, on] of [['notes', S.pencil], ['order', S.digitFirst]]) {
@@ -657,7 +669,7 @@ function draw() {
   save();
 }
 const say = t => { text = t; draw(); };
-const keep = () => ({ val: S.val.slice(), notes: S.notes.slice(), auto: S.auto, own: S.own, kept: S.kept });
+const keep = () => ({ given: S.given, val: S.val.slice(), notes: S.notes.slice(), auto: S.auto, own: S.own, kept: S.kept });
 function edit(fn) { S.undo.push(keep()); S.redo = []; wrong = new Set(); hint = null; text = ''; fn(); finish(); }
 function finish() {
   if (S.val.every(Boolean)) text = conflicts(S.val).size ? 'The grid is full, but some digits clash.' : 'Solved.';
@@ -703,7 +715,7 @@ function review() {
   else if (n < 17) text = n ? `${n} digits so far. A sudoku needs at least 17.` : 'Tap a cell, then a digit, to enter the puzzle.';
   else {
     const k = solve(g).length;
-    text = k === 1 ? (u ? `One solution found. Look over the ${u} marked ${u > 1 ? 'cells' : 'cell'}.` : 'One solution found. Ready to start.')
+    text = k === 1 ? (u ? `One solution found. Look over the ${u} marked ${u > 1 ? 'cells' : 'cell'}.` : `One solution found. Ready to ${S.setup.edit ? 'save' : 'start'}.`)
       : k ? 'This has more than one solution, so a digit is probably missing.' : 'This has no solution, so a digit is probably misread.';
   }
   $('start').disabled = n < 17 || !solve(g, 1).length;
@@ -751,7 +763,31 @@ $('manual').onclick = () => { photo = null; begin(zero()); };
 $('cancel').onclick = () => { S.setup = null; photo = null; say('Back to your puzzle.'); };
 function play(g, t) { S = { ...S, given: g.slice(), val: g.slice(), notes: zero(), undo: [], redo: [], pencil: false, auto: false, own: zero(), kept: zero(), tool: null, sel: 40, setup: null }; photo = null; hint = null; wrong = new Set(); picking = false; say(t); scrollTo(0, 0); }
 const level = r => r ? `Level: ${LEVELS[r.level]}.${r.level ? ` Hardest step: ${r.name}.` : ''}` : 'Beyond Extreme. The hints cannot explain every step.';
-$('start').onclick = () => { const g = S.setup.grid; play(g, solve(g).length === 1 ? level(rate(g)) : 'Good luck.'); };
+$('start').onclick = () => { if (solve(S.setup.grid).length === 1) commit(); else $('warn').showModal(); };
+$('recheck').onclick = () => $('warn').close();
+$('anyway').onclick = () => { $('warn').close(); commit(); };
+function commit() {
+  const { grid, edit: old } = S.setup, one = solve(grid).length === 1;
+  const t = one ? level(rate(grid)) : 'This puzzle has more than one solution.';
+  if (!old) return play(grid, t);
+  S.setup = null;
+  if (grid.every((d, i) => d === S.given[i])) return say('Nothing was changed.');
+  correct(grid);
+  say(`${t} Your own digits are kept. Tap Check to see if any are wrong.`);
+}
+/* Change printed digits in a puzzle that is under way, and keep the player's digits and notes. */
+function correct(grid) {
+  const was = S.given, back = Array(81).fill(0); // back: digits that a cell may get again in its notes
+  S.undo = S.undo.map(u => ({ given: was, ...u }));
+  edit(() => {
+    was.forEach((d, i) => { if (d && d !== grid[i]) { PEERS[i].forEach(p => back[p] |= 1 << d); back[i] = 1022; } });
+    S.val = S.val.map((v, i) => grid[i] || (was[i] ? 0 : v));
+    S.given = grid.slice();
+    const all = candMasks(S.val), fit = (m, more) => m.map((x, i) => (x | (more ? back[i] : 0)) & all[i]);
+    S.notes = fit(S.notes, S.auto); S.kept = fit(S.kept, true); S.own = fit(S.own, false);
+  });
+}
+$('edit').onclick = () => { const at = S.sel; photo = null; begin(S.given.slice()); S.setup.edit = true; S.sel = at; say('Tap a cell, then the right digit. Your own digits are hidden for now.'); };
 $('new').onclick = () => { if (S.setup) { S.setup = null; photo = null; } hint = null; picking = true; say('Choose a level. The new puzzle replaces the one on the board.'); };
 $('back').onclick = () => { picking = false; making++; say(''); };
 $('levels').onclick = async e => {
@@ -814,7 +850,7 @@ $('help').onclick = () => { guide.showModal(); guide.scrollTop = 0; };
 $('close').onclick = () => guide.close();
 guide.onclick = e => { if (e.target === guide) guide.close(); }; // tapped outside the text
 addEventListener('keydown', e => {
-  if (e.altKey || guide.open) return;
+  if (e.altKey || document.querySelector('dialog[open]')) return;
   const k = e.key.toLowerCase();
   if (e.ctrlKey || e.metaKey) { if (k === 'z' && !S.setup) { e.preventDefault(); e.shiftKey ? step('redo', 'undo') : step('undo', 'redo'); } return; }
   const mv = { arrowup: -9, arrowdown: 9, arrowleft: -1, arrowright: 1 }[k];
