@@ -10,7 +10,7 @@ Everything runs on the device. There is no server, no account and no tracking.
 
 - Reads a printed sudoku from a photo, or lets you type one in
 - Makes new puzzles at five levels: Easy, Medium, Hard, Expert and Extreme
-- Checks that a photographed or typed puzzle has exactly one solution, and tells you its level
+- Checks that a photographed or typed puzzle has exactly one solution, warns you if not, and tells you its level
 - Marks and pencil notes, with automatic notes
 - Cell first or digit first entry
 - Highlights every mark and note of the chosen digit
@@ -44,6 +44,7 @@ On other devices, open the address in a browser. Most browsers can also install 
 | Check | Underlines wrong digits |
 | Solve | Fills in the solution. Undo takes you back |
 | Restart | Clears your marks and notes. Undo brings them back |
+| Edit printed digits | Corrects a misread digit after you have started, and keeps your marks and notes |
 
 In marks mode, the chosen digit is highlighted in both marks and notes. In notes mode, only notes are highlighted.
 
